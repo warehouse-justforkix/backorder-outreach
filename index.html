@@ -109,6 +109,13 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
   background:var(--panel);color:var(--ink);padding:10px 11px;font-family:var(--sans);
   font-size:13px;line-height:1.45;resize:vertical}
 .cside .cnote:focus{outline:2px solid var(--accent);outline-offset:1px}
+.ostat{border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.4;font-weight:650;border:1px solid var(--line);background:var(--panel)}
+.ostat.flag{background:var(--rose-bg);color:var(--rose-ink);border-color:var(--rose-line)}
+.ostat.reply{background:var(--amber-bg);color:var(--amber-ink);border-color:var(--amber-line)}
+.ostat.ok{background:var(--teal-bg);color:var(--teal-ink);border-color:var(--teal-line)}
+.olog{font-size:12px;line-height:1.45;color:var(--ink-soft)} .olog div{margin-bottom:5px} .olog b{color:var(--ink);font-weight:600}
+.card.flagged-on{border-color:var(--rose-ink)}
+.obanner{border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:13.5px;background:var(--rose-bg);color:var(--rose-ink);border:1px solid var(--rose-line)}
 .cside .saved{font-size:11px;color:var(--green-ink);min-height:14px;opacity:0;transition:.2s}
 .cside .saved.show{opacity:1}
 @media(max-width:720px){.card{grid-template-columns:1fr}
@@ -255,6 +262,9 @@ details.swap[open]>summary .chev{transform:rotate(90deg)}
   <div class="hrow" style="padding-top:0">
     <div class="filters" id="filters">
       <button class="chip" data-f="all" aria-pressed="true">All <span class="n" id="c-all">0</span></button>
+      <button class="chip" data-f="flagged" aria-pressed="false">🚩 Cancel &amp; refund <span class="n" id="c-flagged">0</span></button>
+      <button class="chip" data-f="replied" aria-pressed="false">Customer replied <span class="n" id="c-replied">0</span></button>
+      <button class="chip" data-f="hold" aria-pressed="false">Needs you <span class="n" id="c-hold">0</span></button>
       <button class="chip" data-f="expedited" aria-pressed="false">✈ Expedited air <span class="n" id="c-expedited">0</span></button>
       <button class="chip" data-f="refund" aria-pressed="false">Refund only <span class="n" id="c-refund">0</span></button>
       <button class="chip" data-f="disc" aria-pressed="false">Has discontinued <span class="n" id="c-disc">0</span></button>
@@ -291,6 +301,7 @@ let filter="all", q="";
 // per-order notes + emailed flag (hosted build backs these with Supabase; default no-op)
 window.STATUS = window.STATUS || {};
 window.saveStatus = window.saveStatus || function(){};
+window.saveOutreach = window.saveOutreach || function(){};
 
 /* ---- icons ---- */
 const IC={copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
@@ -335,7 +346,7 @@ function closingLine(o){
   const allNew=o.lines.every(ln=>ln.is_new&&!ln.obsolete);
   return allNew
     ? "Terribly sorry for any inconvenience. Please let me know if you have any questions in the meantime, happy to help!"
-    : "Terribly sorry for any inconvenience. Please let me know how you would like to proceed, happy to help!";
+    : "Terribly sorry for any inconvenience. If you would rather cancel, we can refund you for the item(s). Please let me know how you would like to proceed, happy to help!";
 }
 /* MAIN email — informs + offers swaps. No arrival dates, no refund offer.
    (Arrival timing is a separate "if they ask" reply — see buildTimingEmail.) */
@@ -448,6 +459,7 @@ function matchOrder(o){
     o.lines.map(l=>l.sku+" "+l.product).join(" ")).toLowerCase();
     if(!hay.includes(q))return false;}
   const st=window.STATUS[o.doc]||{}, contacted=!!(st.emailed||st.called);
+  if(filter==="flagged"||filter==="replied"||filter==="hold")return oState(o)===filter;
   if(filter==="all")return true;
   if(filter==="expedited")return o.expedited;
   if(filter==="refund")return o.needs_refund_only;
@@ -458,7 +470,48 @@ function matchOrder(o){
   if(filter==="uncontacted")return !contacted;
   return true;
 }
+/* ---- automatic outreach: status + history per order ---- */
+function oState(o){const s=window.STATUS[o.doc]||{},x=o.outreach;
+  if(!x||s.auto_off&&x.status!=="done")return x?"stopped":"";
+  if(s.refunded&&x.status!=="done")return "refunding";
+  return x.status;}
+function outreachBox(o){
+  const x=o.outreach; if(!x)return "";
+  const st=window.STATUS[o.doc]||{}, s=oState(o);
+  const msg={waiting:["ok","Waiting for a reply"],replied:["reply","Customer has been in touch. No more automatic emails."],
+    flagged:["flag","🚩 No reply for 3 weeks. Cancel and refund, then check the box below."],
+    hold:["reply","Needs you: "+(x.reason||"")],refunding:["ok","Refund email goes out at the next update"],
+    stopped:["","Automatic emails stopped"],done:["","Finished"]}[s]||["",s];
+  const log=(x.log||[]).slice().reverse().map(l=>`<div><b>${esc(l.at)}</b><br>${esc(l.text)}</div>`).join("");
+  const open=s!=="done";
+  return `<div class="ostat ${msg[0]}">${esc(msg[1])}</div>
+    ${open?`<label class="chkrow${st.refunded?" on":""}"><input type="checkbox" data-refunded ${st.refunded?"checked":""}><span>Canceled + refunded</span></label>
+    <label class="chkrow"><input type="checkbox" data-autooff ${st.auto_off?"checked":""}><span>Stop automatic emails</span></label>`:""}
+    ${log?`<div class="nlab">Email history</div><div class="olog">${log}</div>`:""}`;
+}
+function wireOutreach(card,o){
+  const rf=card.querySelector("[data-refunded]"), off=card.querySelector("[data-autooff]");
+  if(rf)rf.addEventListener("change",()=>{
+    if(rf.checked&&!confirm("Have you canceled and refunded this for "+o.customer+"?\n\nThey will get an email saying it is done.")){rf.checked=false;return;}
+    window.STATUS[o.doc]={...(window.STATUS[o.doc]||{}),refunded:rf.checked};
+    window.saveOutreach(o.doc,{refunded:rf.checked});refreshContactChips();render();});
+  if(off)off.addEventListener("change",()=>{
+    window.STATUS[o.doc]={...(window.STATUS[o.doc]||{}),auto_off:off.checked};
+    window.saveOutreach(o.doc,{auto_off:off.checked});refreshContactChips();render();});
+}
+function renderExtra(){   // flagged / replied / held orders that already left the backorder list
+  (D.outreach_extra||[]).filter(o=>oState(o)===filter&&(!q||(o.customer+" "+o.doc+" "+o.ref+" "+o.email).toLowerCase().includes(q))).forEach(o=>{
+    const card=document.createElement("div");card.className="card"+(oState(o)==="flagged"?" flagged-on":"");
+    card.innerHTML=`<div class="cbody"><div class="chead"><div class="cust"><div class="name">${esc(o.customer)}</div>
+      <div class="cid">Order ${esc(o.ref)} · NetSuite ${esc(o.doc)} · ordered ${esc(o.order_date)}</div></div>
+      <span class="badge b-plain">No longer on the backorder list</span></div>
+      <div class="lines">${(o.items||[]).map(i=>`<div class="line"><span class="prod">${esc(i)}</span></div>`).join("")}</div></div>
+      <div class="cside">${outreachBox(o)}</div>`;
+    wireOutreach(card,o);$("#list").appendChild(card);$("#empty").style.display="none";});
+}
 function refreshContactChips(){
+  const all=(D.orders||[]).concat(D.outreach_extra||[]);
+  ["flagged","replied","hold"].forEach(k=>{$("#c-"+k).textContent=all.filter(o=>oState(o)===k).length;});
   const os=D.orders||[];
   const c=os.filter(o=>{const s=window.STATUS[o.doc]||{};return s.emailed||s.called;}).length;
   $("#c-contacted").textContent=c;
@@ -504,6 +557,8 @@ function renderDone(){
 }
 function render(){
   const list=$("#list");list.innerHTML="";
+  if((D.outreach_problems||[]).length){const b=document.createElement("div");b.className="obanner";
+    b.textContent="Automatic emails need attention: "+D.outreach_problems.join(" · ");list.appendChild(b);}
   if(filter==="donesec"){renderDone();return;}
   const shown=D.orders.filter(matchOrder);
   $("#empty").textContent="No orders match this filter.";
@@ -511,7 +566,7 @@ function render(){
   shown.forEach(o=>{
     if(!o._sel)o._sel=o.lines.map(l=>l.swaps.length?[l.swaps[0].sku]:[]);
     const card=document.createElement("div");
-    card.className="card"+(o.expedited?" expedited":"")+(o.needs_refund_only?" urgent":"");
+    card.className="card"+(o.expedited?" expedited":"")+(o.needs_refund_only?" urgent":"")+(oState(o)==="flagged"?" flagged-on":"");
     // header
     let refs=`<div class="ref"><span class="lab">NS Order</span><span class="val">${esc(o.doc)}</span>
       <button class="copy" data-copy="${esc(o.doc)}" data-lab="NS order #">${IC.copy}</button></div>`;
@@ -600,7 +655,9 @@ function render(){
         <div class="nlab">Notes</div>
         <textarea class="cnote" data-note placeholder="Add a comment…">${esc(st.note||"")}</textarea>
         <div class="saved" data-saved>Saved ✓</div>
+        ${outreachBox(o)}
       </div>`;
+    wireOutreach(card,o);
     if(st.emailed||st.called) card.classList.add("contacted-on");
     // wire draft
     const refreshDraft=()=>{const em=buildEmail(o);
@@ -633,6 +690,7 @@ function render(){
     note.addEventListener("input",()=>{clearTimeout(noteT);noteT=setTimeout(persist,600);});
     list.appendChild(card);
   });
+  if(["flagged","replied","hold"].includes(filter))renderExtra();
 }
 
 /* ---- events (delegated) ---- */
@@ -712,14 +770,18 @@ const supa = window.supabase.createClient(window.SUPA_URL, window.SUPA_KEY);
 const gate=$("#authGate"), appRoot=$("#appRoot"), authErr=$("#authErr"), signOutBtn=$("#signOut");
 function showErr(m){authErr.textContent=m||"";}
 async function loadStatuses(){
-  const {data,error}=await supa.from("order_status").select("doc,note,emailed,called");
+  const {data,error}=await supa.from("order_status").select("doc,note,emailed,called,refunded,auto_off");
   window.STATUS={};
-  if(!error&&data){data.forEach(function(r){window.STATUS[r.doc]={note:r.note||"",emailed:!!r.emailed,called:!!r.called};});}
+  if(!error&&data){data.forEach(function(r){window.STATUS[r.doc]={note:r.note||"",emailed:!!r.emailed,called:!!r.called,refunded:!!r.refunded,auto_off:!!r.auto_off};});}
 }
 window.saveStatus=function(doc,patch){
   supa.from("order_status").upsert({doc:doc,note:patch.note||"",emailed:!!patch.emailed,called:!!patch.called,
     updated_at:new Date().toISOString()},{onConflict:"doc"}).then(function(res){
     if(res.error)console.warn("saveStatus failed",res.error);});
+};
+window.saveOutreach=function(doc,patch){
+  supa.from("order_status").upsert(Object.assign({doc:doc,updated_at:new Date().toISOString()},patch),{onConflict:"doc"}).then(function(res){
+    if(res.error)toast("That did not save. Please try again.");});
 };
 function backToLogin(msg){
   appRoot.hidden=true; signOutBtn.hidden=true; gate.hidden=false;
