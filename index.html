@@ -264,6 +264,7 @@ details.swap[open]>summary .chev{transform:rotate(90deg)}
       <button class="chip" data-f="all" aria-pressed="true">All <span class="n" id="c-all">0</span></button>
       <button class="chip" data-f="flagged" aria-pressed="false">🚩 Cancel &amp; refund <span class="n" id="c-flagged">0</span></button>
       <button class="chip" data-f="replied" aria-pressed="false">Customer replied <span class="n" id="c-replied">0</span></button>
+      <button class="chip" data-f="wait" aria-pressed="false">⏳ Wants to wait <span class="n" id="c-wait">0</span></button>
       <button class="chip" data-f="hold" aria-pressed="false">Needs you <span class="n" id="c-hold">0</span></button>
       <button class="chip" data-f="expedited" aria-pressed="false">✈ Expedited air <span class="n" id="c-expedited">0</span></button>
       <button class="chip" data-f="refund" aria-pressed="false">Refund only <span class="n" id="c-refund">0</span></button>
@@ -459,6 +460,7 @@ function matchOrder(o){
     o.lines.map(l=>l.sku+" "+l.product).join(" ")).toLowerCase();
     if(!hay.includes(q))return false;}
   const st=window.STATUS[o.doc]||{}, contacted=!!(st.emailed||st.called);
+  if(filter==="wait")return oWait(o);
   if(filter==="flagged"||filter==="replied"||filter==="hold")return oState(o)===filter;
   if(filter==="all")return true;
   if(filter==="expedited")return o.expedited;
@@ -475,10 +477,12 @@ function oState(o){const s=window.STATUS[o.doc]||{},x=o.outreach;
   if(!x||s.auto_off&&x.status!=="done")return x?"stopped":"";
   if(s.refunded&&x.status!=="done")return "refunding";
   return x.status;}
+function oWait(o){const x=o.outreach;return !!(x&&x.wants_wait&&["wait","replied","stopped"].includes(oState(o)));}
 function outreachBox(o){
   const x=o.outreach; if(!x)return "";
   const st=window.STATUS[o.doc]||{}, s=oState(o);
-  const msg={waiting:["ok","Waiting for a reply"],replied:["reply","Customer has been in touch. No more automatic emails."],
+  const msg={waiting:["ok","Waiting for a reply"],replied:["reply",x.wait_note?"⏳ "+x.wait_note+". No more automatic emails.":"Customer has been in touch. No more automatic emails."],
+    wait:["ok","⏳ Wants to wait for the backorder. No more automatic emails."],
     flagged:["flag","🚩 No reply for 3 weeks. Cancel and refund, then check the box below."],
     hold:["reply","Needs you: "+(x.reason||"")],refunding:["ok","Refund email goes out at the next update"],
     stopped:["","Automatic emails stopped"],done:["","Finished"]}[s]||["",s];
@@ -511,6 +515,7 @@ function renderExtra(){   // flagged / replied / held orders that already left t
 }
 function refreshContactChips(){
   const all=(D.orders||[]).concat(D.outreach_extra||[]);
+  $("#c-wait").textContent=(D.orders||[]).filter(oWait).length;
   ["flagged","replied","hold"].forEach(k=>{$("#c-"+k).textContent=all.filter(o=>oState(o)===k).length;});
   const os=D.orders||[];
   const c=os.filter(o=>{const s=window.STATUS[o.doc]||{};return s.emailed||s.called;}).length;
@@ -621,7 +626,7 @@ function render(){
     card.innerHTML=`
       <div class="cbody">
         <div class="chead">
-          <div class="cust"><div class="name">${esc(o.customer)}${o.expedited?` <span class="badge b-air" title="${esc(o.ship_method||"Expedited air")}">✈ ${esc(o.ship_label||"Air")}</span>`:""}</div>
+          <div class="cust"><div class="name">${esc(o.customer)}${o.expedited?` <span class="badge b-air" title="${esc(o.ship_method||"Expedited air")}">✈ ${esc(o.ship_label||"Air")}</span>`:""}${oWait(o)?` <span class="badge" style="background:var(--teal-bg);color:var(--teal-ink)">⏳ Wants to wait</span>`:""}</div>
             <div class="cid">Customer ${esc(o.customer_id)} · ordered ${esc(o.order_date)} · flagged ${esc(o.flagged)}${o.phone_email?" · ☎ phone/email order":""}</div></div>
           <div class="refs">${refs}</div>
           <div class="emails">${emails}</div>
