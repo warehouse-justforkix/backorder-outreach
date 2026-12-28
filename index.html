@@ -347,7 +347,7 @@ function closingLine(o){
   const allNew=o.lines.every(ln=>ln.is_new&&!ln.obsolete);
   return allNew
     ? "Terribly sorry for any inconvenience. Please let me know if you have any questions in the meantime, happy to help!"
-    : "Terribly sorry for any inconvenience. If you would rather cancel, we can refund you for the item(s). Please let me know how you would like to proceed, happy to help!";
+    : "Terribly sorry for any inconvenience. Please let me know how you would like to proceed, happy to help!";
 }
 /* MAIN email — informs + offers swaps. No arrival dates, no refund offer.
    (Arrival timing is a separate "if they ask" reply — see buildTimingEmail.) */
