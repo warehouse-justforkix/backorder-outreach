@@ -262,7 +262,7 @@ details.swap[open]>summary .chev{transform:rotate(90deg)}
   <div class="hrow" style="padding-top:0">
     <div class="filters" id="filters">
       <button class="chip" data-f="all" aria-pressed="true">All <span class="n" id="c-all">0</span></button>
-      <button class="chip" data-f="flagged" aria-pressed="false">🚩 Cancel &amp; refund <span class="n" id="c-flagged">0</span></button>
+      <button class="chip" data-f="flagged" aria-pressed="false">🚩 Discontinued, no reply <span class="n" id="c-flagged">0</span></button>
       <button class="chip" data-f="replied" aria-pressed="false">Customer replied <span class="n" id="c-replied">0</span></button>
       <button class="chip" data-f="wait" aria-pressed="false">⏳ Wants to wait <span class="n" id="c-wait">0</span></button>
       <button class="chip" data-f="hold" aria-pressed="false">Needs you <span class="n" id="c-hold">0</span></button>
@@ -483,7 +483,8 @@ function outreachBox(o){
   const st=window.STATUS[o.doc]||{}, s=oState(o);
   const msg={waiting:["ok","Waiting for a reply"],replied:["reply",x.wait_note?"⏳ "+x.wait_note+". No more automatic emails.":"Customer has been in touch. No more automatic emails."],
     wait:["ok","⏳ Wants to wait for the backorder. No more automatic emails."],
-    flagged:["flag","🚩 No reply for 3 weeks. Cancel and refund, then check the box below."],
+    flagged:["flag","🚩 Discontinued and no reply. Your decision. If you cancel and refund it, check the box below."],
+    kept:["ok","No reply after 3 weeks. Keeping it on backorder. No more automatic emails."],
     hold:["reply","Needs you: "+(x.reason||"")],refunding:["ok","Refund email goes out at the next update"],
     stopped:["","Automatic emails stopped"],done:["","Finished"]}[s]||["",s];
   const log=(x.log||[]).slice().reverse().map(l=>`<div><b>${esc(l.at)}</b><br>${esc(l.text)}</div>`).join("");
