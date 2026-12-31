@@ -484,7 +484,7 @@ function outreachBox(o){
   const msg={waiting:["ok","Waiting for a reply"],replied:["reply",x.wait_note?"⏳ "+x.wait_note+". No more automatic emails.":"Customer has been in touch. No more automatic emails."],
     wait:["ok","⏳ Wants to wait for the backorder. No more automatic emails."],
     flagged:["flag","🚩 Discontinued and no reply. Your decision. If you cancel and refund it, check the box below."],
-    kept:["ok","No reply after 3 weeks. Keeping it on backorder. No more automatic emails."],
+    kept:["ok","No reply. Keeping it on backorder. No more automatic emails."],
     hold:["reply","Needs you: "+(x.reason||"")],refunding:["ok","Refund email goes out at the next update"],
     stopped:["","Automatic emails stopped"],done:["","Finished"]}[s]||["",s];
   const log=(x.log||[]).slice().reverse().map(l=>`<div><b>${esc(l.at)}</b><br>${esc(l.text)}</div>`).join("");
